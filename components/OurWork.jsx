@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, ArrowRight, Play } from 'lucide-react';
 
 // Import Swiper React components
@@ -10,9 +10,6 @@ import { Autoplay, Navigation } from 'swiper/modules';
 // Import Swiper styles
 import 'swiper/css';
 import 'swiper/css/navigation';
-
-// TEST VIDEO URL (Replace with your own later)
-const TEST_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
 
 const projects = [
   {
@@ -41,29 +38,31 @@ const projects = [
   },
 ];
 
-
 export default function OurWork() {
   const [activeVideo, setActiveVideo] = useState(null);
+  const [isMounted, setIsMounted] = useState(false); // Fix for Hydration Error
   const swiperRef = useRef(null);
   const videoRefs = useRef([]);
+
+  // Fix: Only render Swiper after the component has mounted on the client
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Handle Play Click
   const handleVideoClick = (index) => {
     if (activeVideo === index) return;
 
-    // 1. Stop the Swiper Autoplay
     if (swiperRef.current && swiperRef.current.swiper) {
       swiperRef.current.swiper.autoplay.stop();
     }
 
-    // 2. Stop previous video
     if (activeVideo !== null && videoRefs.current[activeVideo]) {
       videoRefs.current[activeVideo].pause();
       videoRefs.current[activeVideo].currentTime = 0;
       videoRefs.current[activeVideo].muted = true;
     }
 
-    // 3. Play new video
     if (videoRefs.current[index]) {
       videoRefs.current[index].muted = false;
       videoRefs.current[index].play();
@@ -71,7 +70,6 @@ export default function OurWork() {
     }
   };
 
-  // Handle Video End -> Resume Autoplay
   const handleVideoEnd = () => {
     setActiveVideo(null);
     if (swiperRef.current && swiperRef.current.swiper) {
@@ -79,7 +77,6 @@ export default function OurWork() {
     }
   };
 
-  // Handle Slide Change (Stop video if user swipes away)
   const handleSlideChange = () => {
     if (activeVideo !== null) {
       if (videoRefs.current[activeVideo]) {
@@ -87,17 +84,25 @@ export default function OurWork() {
         videoRefs.current[activeVideo].muted = true;
       }
       setActiveVideo(null);
-      // Restart autoplay after interaction
       if (swiperRef.current && swiperRef.current.swiper) {
         swiperRef.current.swiper.autoplay.start();
       }
     }
   };
 
+  // Prevent Hydration Mismatch by returning null (or a skeleton) until mounted
+  if (!isMounted) {
+    return (
+      <section className="py-20 bg-[#050505] min-h-[600px] flex items-center justify-center">
+        {/* Optional: Simple Loading Skeleton */}
+        <div className="text-white/20">Loading Gallery...</div>
+      </section>
+    );
+  }
+
   return (
-    <section className="py-20 bg-[#050505]">
+    <section className="py-20 bg-[#050505]" suppressHydrationWarning>
       <div className="container mx-auto px-6 mb-12 text-center">
-        {/* Centered Header */}
         <div className="max-w-3xl mx-auto">
           <h3 className="text-[#D0A65B] tracking-[0.2em] text-sm font-bold mb-3 uppercase">
             Our Masterpieces
@@ -110,31 +115,36 @@ export default function OurWork() {
           </p>
         </div>
 
-        {/* Custom Navigation Arrows (Optional) */}
+        {/* Navigation Arrows - Safe Access with Optional Chaining */}
         <div className="flex justify-center gap-6 mt-8">
-          <button onClick={() => swiperRef.current.swiper.slidePrev()} className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-[#D0A65B] hover:text-black transition-all">
+          <button 
+            onClick={() => swiperRef.current?.swiper?.slidePrev()} 
+            className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-[#D0A65B] hover:text-black transition-all"
+          >
             <ArrowLeft size={20} />
           </button>
-          <button onClick={() => swiperRef.current.swiper.slideNext()} className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-[#D0A65B] hover:text-black transition-all">
+          <button 
+            onClick={() => swiperRef.current?.swiper?.slideNext()} 
+            className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-[#D0A65B] hover:text-black transition-all"
+          >
             <ArrowRight size={20} />
           </button>
         </div>
       </div>
 
-      {/* The Swiper Carousel */}
       <div className="pl-0 md:pl-0">
         <Swiper
           ref={swiperRef}
           modules={[Autoplay, Navigation]}
           spaceBetween={20}
-          slidesPerView={1.2} // Mobile: Shows 1 full card + part of next
-          centeredSlides={true} // Mobile: Center the active card
-          loop={true} // ENDLESS LOOP
-          speed={800} // Smooth transition speed
+          slidesPerView={1.2}
+          centeredSlides={true}
+          loop={true}
+          speed={800}
           autoplay={{
             delay: 3000,
-            disableOnInteraction: false, // Continue autoplay after swipe
-            pauseOnMouseEnter: true, // Nice UX for desktop
+            disableOnInteraction: false,
+            pauseOnMouseEnter: true,
           }}
           breakpoints={{
             640: {
@@ -143,7 +153,7 @@ export default function OurWork() {
               spaceBetween: 30,
             },
             1024: {
-              slidesPerView: 3.2, // Desktop: Show 3+ cards
+              slidesPerView: 3.2,
               centeredSlides: false,
               spaceBetween: 40,
             },
@@ -159,7 +169,6 @@ export default function OurWork() {
                 `}
                 onClick={() => handleVideoClick(index)}
               >
-                {/* Video Player */}
                 <video
                   ref={(el) => (videoRefs.current[index] = el)}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -168,10 +177,8 @@ export default function OurWork() {
                   onEnded={handleVideoEnd}
                 />
 
-                {/* Dark Overlay (Disappears when playing) */}
                 <div className={`absolute inset-0 bg-black/50 group-hover:bg-black/30 transition-all duration-500 ${activeVideo === index ? 'hidden' : 'block'}`} />
 
-                {/* Play Button (Center) */}
                 {activeVideo !== index && (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="w-16 h-16 rounded-full bg-[#D0A65B]/90 flex items-center justify-center pl-1 shadow-2xl scale-90 group-hover:scale-100 transition-transform duration-300">
@@ -180,7 +187,6 @@ export default function OurWork() {
                   </div>
                 )}
 
-                {/* Text Info (Bottom) */}
                 <div className={`absolute bottom-0 left-0 w-full p-6 bg-gradient-to-t from-black via-black/80 to-transparent transition-opacity duration-300 ${activeVideo === index ? 'opacity-0' : 'opacity-100'}`}>
                   <h3 className="text-xl md:text-2xl font-bold text-white mb-1 uppercase">{item.title}</h3>
                   <p className="text-gray-300 text-sm md:text-base line-clamp-1">{item.desc}</p>
